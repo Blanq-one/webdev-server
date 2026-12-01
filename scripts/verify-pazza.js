@@ -11,12 +11,25 @@ import UserModel from "../Kambaz/Users/model.js";
 import PostModel from "../Kambaz/Pazza/Posts/model.js";
 import AnswerModel from "../Kambaz/Pazza/Answers/model.js";
 import FollowupModel from "../Kambaz/Pazza/Followups/model.js";
+import FolderModel from "../Kambaz/Pazza/Folders/model.js";
+import CourseSettingsModel from "../Kambaz/Pazza/CourseSettings/model.js";
 
 loadEnv();
 const uri = process.env.MONGO_CONNECTION_STRING;
 if (!uri) {
   console.error("MONGO_CONNECTION_STRING is not set. Add it to webdev-server/.env.");
   process.exit(1);
+}
+
+// Hides credentials in anything printed: user:pass in any mongodb URI, and the
+// raw username/password wherever else they appear.
+function maskSecrets(text) {
+  let masked = String(text).replace(/(mongodb(?:\+srv)?:\/\/)[^@/\s]+@/g, "$1***:***@");
+  const creds = uri.match(/^mongodb(?:\+srv)?:\/\/([^@/]+)@/)?.[1].split(":") ?? [];
+  for (const secret of creds.map(decodeURIComponent).filter((s) => s.length >= 3)) {
+    masked = masked.split(secret).join("***");
+  }
+  return masked;
 }
 
 function assertTestDb() {
@@ -127,7 +140,12 @@ async function run(appOptions) {
   checkStatus("Access", "Unknown Pazza route -> JSON 404", r, 404);
 
   // Folders
-  r = await tony.get(`${pazza(C1)}/folders`);
+  const firstLoads = await Promise.all([tony, bruce, steve].map((c) => c.get(`${pazza(C1)}/folders`)));
+  check("Folders", "3 concurrent first GETs each see 10 folders", "10,10,10", firstLoads.map((x) => x.data?.length).join(","));
+  check("Folders", "Concurrent first GETs seed only once in Mongo", 10, await FolderModel.countDocuments({ course: C1 }));
+  check("Folders", "Seeding sets the persisted foldersSeeded flag", true,
+    (await CourseSettingsModel.findOne({ course: C1 }).lean())?.foldersSeeded);
+  r = firstLoads[0];
   const defaultNames = "hw1,hw2,hw3,hw4,hw5,hw6,office_hours,exam,project,other";
   check("Folders", "First GET seeds defaults in order", defaultNames, (r.data ?? []).map((f) => f.name).join(","));
   const folders = Object.fromEntries((r.data ?? []).map((f) => [f.name, f._id]));
@@ -387,6 +405,28 @@ async function run(appOptions) {
   r = await faculty.del(`${pazza(C1)}/folders/${lectureId}`);
   checkStatus("Folders", "Delete unused folder -> 204", r, 204);
 
+  // Seed once: course 2345 has its defaults (seeded above) and no posts.
+  r = await faculty.get(`${pazza(C2)}/folders`);
+  const c2Folders = r.data ?? [];
+  const c2Deletes = await Promise.all(c2Folders.map((f) => faculty.del(`${pazza(C2)}/folders/${f._id}`)));
+  check("Seed once", "Faculty deletes all 10 folders in 2345", "10 x 204",
+    `${c2Deletes.filter((x) => x.status === 204).length} x 204`);
+  r = await faculty.get(`${pazza(C2)}/folders`);
+  check("Seed once", "GET after deleting all -> 0 folders, no re-seed", "200 0", `${r.status} ${r.data?.length}`);
+  r = await novak.get(`${pazza(C2)}/folders`);
+  check("Seed once", "Still 0 on later GETs by another user", 0, r.data?.length);
+  check("Seed once", "0 folders in Mongo for 2345", 0, await FolderModel.countDocuments({ course: C2 }));
+  r = await faculty.post(`${pazza(C2)}/folders`, { name: "general" });
+  checkStatus("Seed once", "Faculty can still create a folder", r, 201);
+  r = await faculty.get(`${pazza(C2)}/folders`);
+  check("Seed once", "List shows only that folder", "general", (r.data ?? []).map((f) => f.name).join(","));
+  // A course with folders but no flag (e.g. created before the flag existed)
+  // is marked seeded without adding defaults.
+  await CourseSettingsModel.deleteOne({ course: C2 });
+  r = await faculty.get(`${pazza(C2)}/folders`);
+  check("Seed once", "Folders but no flag -> marked, not topped up", "general true",
+    `${(r.data ?? []).map((f) => f.name).join(",")} ${(await CourseSettingsModel.findOne({ course: C2 }).lean())?.foldersSeeded}`);
+
   // Deletes and cascades
   r = await steve.del(`${pazza(C1)}/posts/${p1}/followups/${fTop}`);
   checkStatus("Cascade", "Author deletes top-level followup", r, 204);
@@ -422,7 +462,15 @@ async function run(appOptions) {
 // ---------------------------------------------------------------- main
 let server;
 let exitCode = 0;
-await mongoose.connect(uri, { dbName: TEST_DB_NAME, serverSelectionTimeoutMS: 15000 });
+try {
+  await mongoose.connect(uri, { dbName: TEST_DB_NAME, serverSelectionTimeoutMS: 15000 });
+} catch (err) {
+  console.error(`Could not connect to MongoDB: ${maskSecrets(`${err.name} ${err.code ?? ""}: ${err.message}`)}`);
+  console.error(`Connection string: ${maskSecrets(uri)}`);
+  console.error("Check MONGO_CONNECTION_STRING in .env");
+  console.error("and that this machine's IP is allowed in Atlas Network Access. Nothing was modified.");
+  process.exit(1);
+}
 try {
   assertTestDb();
   await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));

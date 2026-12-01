@@ -11,17 +11,16 @@ const readFolderName = (body) => (typeof body?.name === "string" ? body.name.tri
 export default function FolderRoutes(app) {
   const findFolders = async (req, res) => {
     const { cid } = req.params;
-    let folders = await dao.findFoldersForCourse(cid);
-    if (folders.length === 0) {
-      await dao.seedDefaultFolders(cid);
-      folders = await dao.findFoldersForCourse(cid);
-    }
-    res.json(folders);
+    await dao.ensureDefaultFolders(cid);
+    res.json(await dao.findFoldersForCourse(cid));
   };
 
   const createFolder = async (req, res) => {
     const name = readFolderName(req.body);
     if (!name) return res.status(400).json({ message: "Folder name is required" });
+    // Seed first so a folder created before anyone lists folders doesn't
+    // stop the defaults from being added.
+    await dao.ensureDefaultFolders(req.params.cid);
     try {
       res.status(201).json(await dao.createFolder(req.params.cid, name));
     } catch (err) {

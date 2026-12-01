@@ -1,4 +1,5 @@
 import model from "./model.js";
+import * as settingsDao from "../CourseSettings/dao.js";
 import { isDuplicateKeyError } from "../util.js";
 
 export const DEFAULT_FOLDER_NAMES = [
@@ -16,7 +17,7 @@ export const findFolderInCourse = (courseId, folderId) =>
 export const countFoldersInCourse = (courseId, folderIds) =>
   model.countDocuments({ course: courseId, _id: { $in: folderIds } });
 
-export async function seedDefaultFolders(courseId) {
+async function insertDefaultFolders(courseId) {
   try {
     await model.insertMany(
       DEFAULT_FOLDER_NAMES.map((name) => ({ course: courseId, name })),
@@ -26,6 +27,19 @@ export async function seedDefaultFolders(courseId) {
     // A concurrent request seeded the same course; the unique index kept it clean.
     if (!isDuplicateKeyError(err)) throw err;
   }
+}
+
+// Seeds the default folders exactly once per course, tracked by the persisted
+// foldersSeeded flag. The flag is set after the insert, so a crash in between
+// just retries on the next request (duplicates are ignored). A course that
+// already has folders but no flag is only marked, not topped up.
+export async function ensureDefaultFolders(courseId) {
+  const settings = await settingsDao.findCourseSettings(courseId);
+  if (settings?.foldersSeeded) return;
+  if ((await model.countDocuments({ course: courseId })) === 0) {
+    await insertDefaultFolders(courseId);
+  }
+  await settingsDao.markFoldersSeeded(courseId);
 }
 
 export async function createFolder(courseId, name) {
