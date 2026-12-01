@@ -5,6 +5,7 @@ import MongoStore from "connect-mongo";
 import Hello from "./Hello.js";
 import Lab5 from "./Lab5/index.js";
 import CourseRoutes from "./Kambaz/Courses/routes.js";
+import UserRoutes from "./Kambaz/Users/routes.js";
 
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -42,6 +43,7 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
   Hello(app);
   Lab5(app);
   CourseRoutes(app);
+  UserRoutes(app);
 
   app.use("/api", (req, res) => {
     res.status(404).json({ message: `Cannot ${req.method} ${req.originalUrl}` });
