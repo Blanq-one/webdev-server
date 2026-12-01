@@ -1,18 +1,41 @@
-import express from "express";
-import cors from "cors";
-import Hello from "./Hello.js";
-import Lab5 from "./Lab5/index.js";
-import CourseRoutes from "./Kambaz/Courses/routes.js";
+import mongoose from "mongoose";
+import createApp from "./app.js";
+import { loadEnv, TEST_DB_NAME } from "./env.js";
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+loadEnv();
 
-Hello(app);
-Lab5(app);
-CourseRoutes(app);
+const production = process.env.NODE_ENV === "production";
+const connectionString = process.env.MONGO_CONNECTION_STRING;
+const dbName = process.env.MONGO_DB_NAME || "pazza_dev";
+const sessionSecret =
+  process.env.SESSION_SECRET || (production ? null : "kambaz-dev-session-secret");
+const clientUrls = (process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean);
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+if (!connectionString) fail("MONGO_CONNECTION_STRING is not set. See .env.example.");
+if (!sessionSecret) fail("SESSION_SECRET must be set in production.");
+if (dbName === TEST_DB_NAME) fail(`${TEST_DB_NAME} is reserved for scripts/verify-pazza.js.`);
+if (clientUrls.some((url) => url.includes("*"))) fail("CLIENT_URL must list exact origins, not wildcards.");
+
+await mongoose.connect(connectionString, { dbName });
+await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
+
+const app = createApp({
+  mongoClient: mongoose.connection.getClient(),
+  dbName,
+  clientUrls,
+  sessionSecret,
+  production,
+});
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
-  console.log(`Server listening on http://localhost:${port}`);
+  console.log(`Server listening on http://localhost:${port} (db: ${dbName})`);
 });
