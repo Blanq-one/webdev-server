@@ -1,6 +1,7 @@
 import * as coursesDao from "../Courses/dao.js";
 import * as enrollmentsDao from "../Enrollments/dao.js";
 import { isInstructor } from "../Users/roles.js";
+import * as postsDao from "./Posts/dao.js";
 import { isObjectId } from "./util.js";
 
 export const PAZZA_BASE = "/api/courses/:cid/pazza";
@@ -43,3 +44,12 @@ export const validateIds = (labels) => (req, res, next) => {
 };
 
 export const canModify = (user, doc) => isInstructor(user) || doc.author === user._id;
+
+// For answer/followup routes: the post must be in this course and visible to
+// the current user, otherwise 404. Sets req.post.
+export async function requireVisiblePost(req, res, next) {
+  const post = await postsDao.findVisiblePost(req.params.cid, req.params.pid, req.currentUser);
+  if (!post) return res.status(404).json({ message: "Post not found" });
+  req.post = post;
+  next();
+}
