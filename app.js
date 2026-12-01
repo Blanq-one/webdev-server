@@ -6,6 +6,7 @@ import Hello from "./Hello.js";
 import Lab5 from "./Lab5/index.js";
 import CourseRoutes from "./Kambaz/Courses/routes.js";
 import UserRoutes from "./Kambaz/Users/routes.js";
+import PazzaRoutes from "./Kambaz/Pazza/index.js";
 
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -44,6 +45,7 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
   Lab5(app);
   CourseRoutes(app);
   UserRoutes(app);
+  PazzaRoutes(app);
 
   app.use("/api", (req, res) => {
     res.status(404).json({ message: `Cannot ${req.method} ${req.originalUrl}` });
