@@ -17,6 +17,10 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
   // secure cookies to be sent.
   if (production) app.set("trust proxy", 1);
 
+  // For uptime checks and waking a sleeping free instance. Before CORS and the
+  // session, so it never reads a cookie or touches the database.
+  app.get("/health", (req, res) => res.json({ ok: true }));
+
   app.use(cors({ credentials: true, origin: clientUrls }));
   app.use(express.json());
   app.use(

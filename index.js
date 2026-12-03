@@ -26,6 +26,9 @@ if (!sessionSecret) fail("SESSION_SECRET must be set in production.");
 if (production && (!seedPw || seedPw.length < MIN_SEED_PASSWORD_LENGTH)) {
   fail(`SEED_PASSWORD must be set to at least ${MIN_SEED_PASSWORD_LENGTH} characters in production.`);
 }
+// In production the database is always named explicitly (e.g. pazza_prod), so a
+// missing variable can't quietly point the live server at pazza_dev.
+if (production && !process.env.MONGO_DB_NAME) fail("MONGO_DB_NAME must be set in production.");
 if (dbName === TEST_DB_NAME) fail(`${TEST_DB_NAME} is reserved for scripts/verify-pazza.js.`);
 if (clientUrls.some((url) => url.includes("*"))) fail("CLIENT_URL must list exact origins, not wildcards.");
 
@@ -42,7 +45,8 @@ const app = createApp({
   production,
 });
 
-const port = process.env.PORT || 4000;
-app.listen(port, () => {
-  console.log(`Server listening on http://localhost:${port} (db: ${dbName})`);
+// Render sets PORT and needs the server reachable on every interface.
+const port = Number(process.env.PORT) || 4000;
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Server listening on port ${port} (db: ${dbName})`);
 });

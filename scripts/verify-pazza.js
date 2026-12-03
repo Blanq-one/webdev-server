@@ -81,7 +81,7 @@ class Client {
     } catch {
       data = text;
     }
-    return { status: res.status, data };
+    return { status: res.status, data, setCookie: setCookies.length > 0 };
   }
   get = (p) => this.req("GET", p);
   post = (p, b) => this.req("POST", p, b ?? {});
@@ -107,8 +107,13 @@ async function run(appOptions) {
   const faculty = new Client("cristiano u5 FACULTY");
   const novak = new Client("novak u7 STUDENT, course 2345 only");
 
+  // Health (no session, no database)
+  let r = await anon.get("/health");
+  check("Health", "GET /health -> 200 {ok:true}", '200 {"ok":true}', `${r.status} ${JSON.stringify(r.data)}`);
+  check("Health", "GET /health sets no session cookie", false, Boolean(r.setCookie));
+
   // Auth
-  let r = await anon.get(`${pazza(C1)}/folders`);
+  r = await anon.get(`${pazza(C1)}/folders`);
   checkStatus("Auth", "Not signed in -> 401", r, 401);
   r = await tony.signin("tony", "wrong");
   checkStatus("Auth", "Wrong password -> 401", r, 401);
