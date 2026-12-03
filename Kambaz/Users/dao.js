@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import model from "./model.js";
 import seedUsers from "../Database/users.js";
+import { seedPassword } from "../../env.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 
 const withoutPassword = ({ password, ...user }) => user;
@@ -39,16 +40,19 @@ export async function findUserNamesByIds(userIds) {
   return (userId) => names.get(userId) ?? "Unknown user";
 }
 
-// Inserts any seed users that are missing. Existing users are never touched,
-// so ids stay stable and changed passwords/profiles survive restarts.
-export async function seedMissingUsers() {
+// Inserts any seed users that are missing, all with the seed password (see
+// env.js; the passwords in Database/users.js aren't used). Existing users are
+// never touched, so ids stay stable and changed passwords/profiles survive
+// restarts.
+export async function seedMissingUsers(password = seedPassword()) {
+  if (!password) throw new Error("No seed password: set SEED_PASSWORD.");
   await model.init();
   const existing = await model.find({ _id: { $in: seedUsers.map((u) => u._id) } }, "_id").lean();
   const existingIds = new Set(existing.map((u) => u._id));
   const missing = seedUsers.filter((u) => !existingIds.has(u._id));
   if (missing.length === 0) return 0;
   const docs = await Promise.all(
-    missing.map(async (user) => ({ ...user, password: await hashPassword(user.password) }))
+    missing.map(async (user) => ({ ...user, password: await hashPassword(password) }))
   );
   try {
     await model.insertMany(docs, { ordered: false });

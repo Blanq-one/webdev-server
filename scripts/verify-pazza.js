@@ -5,7 +5,7 @@
 // call goes through assertTestDb(). It never reads MONGO_DB_NAME.
 import mongoose from "mongoose";
 import createApp from "../app.js";
-import { loadEnv, TEST_DB_NAME } from "../env.js";
+import { DEV_SEED_PASSWORD, loadEnv, TEST_DB_NAME } from "../env.js";
 import { seedMissingUsers } from "../Kambaz/Users/dao.js";
 import UserModel from "../Kambaz/Users/model.js";
 import PostModel from "../Kambaz/Pazza/Posts/model.js";
@@ -88,7 +88,7 @@ class Client {
   put = (p, b) => this.req("PUT", p, b ?? {});
   patch = (p, b) => this.req("PATCH", p, b ?? {});
   del = (p) => this.req("DELETE", p);
-  signin = (username, password = "123") => this.post("/api/users/signin", { username, password });
+  signin = (username, password = DEV_SEED_PASSWORD) => this.post("/api/users/signin", { username, password });
 }
 
 const pazza = (cid) => `/api/courses/${cid}/pazza`;
@@ -123,7 +123,7 @@ async function run(appOptions) {
   }
   const stored = await UserModel.findById("u1").select("+password").lean();
   check("Auth", "Passwords stored hashed in Mongo", "scrypt$...", stored?.password?.startsWith("scrypt$") ? "scrypt$..." : stored?.password);
-  check("Auth", "Re-running seed adds nothing (ids stable)", 0, await seedMissingUsers());
+  check("Auth", "Re-running seed adds nothing (ids stable)", 0, await seedMissingUsers(DEV_SEED_PASSWORD));
 
   r = await anon.post("/api/users/signup", { username: "newbie", password: "pw", role: "FACULTY" });
   check("Auth", "Signup ignores role in body", "201 STUDENT", `${r.status} ${r.data?.role}`);
@@ -475,7 +475,8 @@ try {
   assertTestDb();
   await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
   await clearTestDb();
-  await seedMissingUsers();
+  // Always the dev password here, whatever SEED_PASSWORD is in .env.
+  await seedMissingUsers(DEV_SEED_PASSWORD);
 
   const appOptions = {
     mongoClient: mongoose.connection.getClient(),

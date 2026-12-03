@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import createApp from "./app.js";
-import { loadEnv, TEST_DB_NAME } from "./env.js";
+import { loadEnv, MIN_SEED_PASSWORD_LENGTH, seedPassword, TEST_DB_NAME } from "./env.js";
 import { seedMissingUsers } from "./Kambaz/Users/dao.js";
 
 loadEnv();
@@ -10,6 +10,7 @@ const connectionString = process.env.MONGO_CONNECTION_STRING;
 const dbName = process.env.MONGO_DB_NAME || "pazza_dev";
 const sessionSecret =
   process.env.SESSION_SECRET || (production ? null : "kambaz-dev-session-secret");
+const seedPw = seedPassword(); // never logged
 const clientUrls = (process.env.CLIENT_URL || "http://localhost:3000")
   .split(",")
   .map((url) => url.trim())
@@ -22,12 +23,15 @@ function fail(message) {
 
 if (!connectionString) fail("MONGO_CONNECTION_STRING is not set. See .env.example.");
 if (!sessionSecret) fail("SESSION_SECRET must be set in production.");
+if (production && (!seedPw || seedPw.length < MIN_SEED_PASSWORD_LENGTH)) {
+  fail(`SEED_PASSWORD must be set to at least ${MIN_SEED_PASSWORD_LENGTH} characters in production.`);
+}
 if (dbName === TEST_DB_NAME) fail(`${TEST_DB_NAME} is reserved for scripts/verify-pazza.js.`);
 if (clientUrls.some((url) => url.includes("*"))) fail("CLIENT_URL must list exact origins, not wildcards.");
 
 await mongoose.connect(connectionString, { dbName });
 await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
-const seeded = await seedMissingUsers();
+const seeded = await seedMissingUsers(seedPw);
 if (seeded > 0) console.log(`Seeded ${seeded} users`);
 
 const app = createApp({
