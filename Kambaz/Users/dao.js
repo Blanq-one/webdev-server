@@ -8,6 +8,19 @@ const withoutPassword = ({ password, ...user }) => user;
 
 export const findUserById = (userId) => model.findById(userId).lean();
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Optional filters: exact role, and a case-insensitive partial match on first or last name.
+export function findUsers({ role, name } = {}) {
+  const filter = {};
+  if (typeof role === "string" && role) filter.role = role;
+  if (typeof name === "string" && name.trim()) {
+    const pattern = new RegExp(escapeRegex(name.trim()), "i");
+    filter.$or = [{ firstName: pattern }, { lastName: pattern }];
+  }
+  return model.find(filter).lean();
+}
+
 export const findUserByUsername = (username) => model.findOne({ username }).lean();
 
 export async function findUserByCredentials(username, password) {

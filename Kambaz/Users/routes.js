@@ -57,6 +57,18 @@ export default function UserRoutes(app) {
     res.json(currentUser);
   };
 
+  const findAllUsers = async (req, res) => {
+    res.json(await dao.findUsers({ role: req.query.role, name: req.query.name }));
+  };
+
+  const findUserById = async (req, res) => {
+    const user = await dao.findUserById(req.params.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  };
+
+  app.get("/api/users", findAllUsers);
+  app.get("/api/users/:id", findUserById);
   app.post("/api/users/signup", signup);
   app.post("/api/users/signin", signin);
   app.post("/api/users/signout", signout);

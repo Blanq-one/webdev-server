@@ -1,9 +1,11 @@
 import express from "express";
 import cors from "cors";
+import mongoose from "mongoose";
 import session from "express-session";
 import MongoStore from "connect-mongo";
 import Hello from "./Hello.js";
 import Lab5 from "./Lab5/index.js";
+import Lab6Todos from "./Lab6/todos.js";
 import CourseRoutes from "./Kambaz/Courses/routes.js";
 import UserRoutes from "./Kambaz/Users/routes.js";
 import PazzaRoutes from "./Kambaz/Pazza/index.js";
@@ -45,6 +47,15 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
     })
   );
 
+  app.get("/lab6/status", (req, res) => {
+    const status = { mongo: mongoose.connection.readyState === 1 };
+    if (!process.env.MONGO_CONNECTION_STRING) {
+      status.note = "MONGO_CONNECTION_STRING not set";
+    }
+    res.json(status);
+  });
+
+  Lab6Todos(app);
   Hello(app);
   Lab5(app);
   CourseRoutes(app);
