@@ -22,6 +22,16 @@ export function findUsers({ role, name } = {}) {
   return model.find(filter).lean();
 }
 
+// Profile fields only. Role, password and username are deliberately not editable here.
+const PROFILE_FIELDS = ["firstName", "lastName", "email", "dob", "loginId", "section"];
+
+export function updateUser(userId, body = {}) {
+  const update = Object.fromEntries(
+    PROFILE_FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]])
+  );
+  return model.findByIdAndUpdate(userId, update, { new: true, runValidators: true }).lean();
+}
+
 // Deletes the user and their enrollments so none are left pointing at nobody.
 export async function deleteUser(userId) {
   const user = await model.findByIdAndDelete(userId).lean();

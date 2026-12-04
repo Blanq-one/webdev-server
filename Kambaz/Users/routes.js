@@ -67,6 +67,14 @@ export default function UserRoutes(app) {
     res.json(user);
   };
 
+  const updateUser = async (req, res) => {
+    const user = await dao.updateUser(req.params.id, req.body);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    // Keep the signed-in copy in step when someone edits their own profile.
+    if (req.session.currentUser?._id === user._id) req.session.currentUser = user;
+    res.json(user);
+  };
+
   const deleteUser = async (req, res) => {
     const user = await dao.deleteUser(req.params.id);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -74,6 +82,7 @@ export default function UserRoutes(app) {
   };
 
   app.get("/api/users", findAllUsers);
+  app.put("/api/users/:id", updateUser);
   app.delete("/api/users/:id", deleteUser);
   app.get("/api/users/:id", findUserById);
   app.post("/api/users/signup", signup);
