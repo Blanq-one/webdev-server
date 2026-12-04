@@ -26,3 +26,34 @@ export function isDuplicateKeyError(err) {
   const writeErrors = err?.writeErrors ?? err?.result?.writeErrors ?? [];
   return writeErrors.length > 0 && writeErrors.every((e) => (e.code ?? e.err?.code) === 11000);
 }
+
+export const SNIPPET_MAX_LENGTH = 160;
+
+const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+function decodeEntities(text) {
+  return text.replace(/&(?:#(\d{1,7})|#x([a-f\d]{1,6})|([a-z]+));/gi, (match, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? match;
+    const code = dec ? Number(dec) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+      ? String.fromCodePoint(code)
+      : match;
+  });
+}
+
+// Plain-text preview of rich-text HTML: tags removed (script/style content
+// too), entities decoded once, whitespace collapsed, cut to 160 characters.
+export function makeSnippet(html) {
+  if (typeof html !== "string") return "";
+  const text = decodeEntities(
+    html
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, " ")
+      .replace(/<[^>]*(?:>|$)/g, " ")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = [...text];
+  return chars.length > SNIPPET_MAX_LENGTH
+    ? `${chars.slice(0, SNIPPET_MAX_LENGTH - 1).join("").trimEnd()}…`
+    : text;
+}

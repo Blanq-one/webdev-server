@@ -151,7 +151,7 @@ async function run(appOptions) {
   check("Folders", "Seeding sets the persisted foldersSeeded flag", true,
     (await CourseSettingsModel.findOne({ course: C1 }).lean())?.foldersSeeded);
   r = firstLoads[0];
-  const defaultNames = "hw1,hw2,hw3,hw4,hw5,hw6,office_hours,exam,project,other";
+  const defaultNames = "hw1,hw2,hw3,hw4,hw5,hw6,office_hours,exam,project,logistics,other";
   check("Folders", "First GET seeds defaults in order", defaultNames, (r.data ?? []).map((f) => f.name).join(","));
   const folders = Object.fromEntries((r.data ?? []).map((f) => [f.name, f._id]));
   r = await steve.get(`${pazza(C1)}/folders`);
@@ -262,6 +262,28 @@ async function run(appOptions) {
   check("List", "Newest first", pSteve, first._id);
   check("List", "Item has authorName, folders, viewCount, answered, isRead", "Steve Rogers|true",
     `${first.authorName}|${["folders", "viewCount", "answered", "isRead"].every((k) => k in first)}`);
+  check("List", "authorRole: student author -> student", "student", first.authorRole);
+  check("List", "Snippet is the details as plain text", "Which room is the exam in?", first.snippet);
+  check("List", "details field is unchanged raw HTML", "<p>Which room is the exam in?</p>", first.details);
+  // Temporary posts for authorRole/snippet, removed again so later counts hold.
+  const rawMarkup = '<p>Hi <b>bold</b> &amp; Tom&#39;s <script>alert(1)</script>&lt;ok&gt;</p><p>  done </p>';
+  const extra = {
+    ta: await natasha.post(`${pazza(C1)}/posts`, { ...base, summary: "TA post", details: html("from a TA") }),
+    faculty: await faculty.post(`${pazza(C1)}/posts`, { ...base, summary: "Faculty post", details: html("from faculty") }),
+    markup: await steve.post(`${pazza(C1)}/posts`, { ...base, summary: "Markup", details: rawMarkup }),
+    long: await steve.post(`${pazza(C1)}/posts`, { ...base, summary: "Long", details: `<p><i>${"word ".repeat(100)}</i></p>` }),
+  };
+  r = await steve.get(`${pazza(C1)}/posts`);
+  const listById = new Map((r.data ?? []).map((p) => [p._id, p]));
+  const item = (key) => listById.get(extra[key].data?._id) ?? {};
+  check("List", "authorRole: TA author -> student", "student", item("ta").authorRole);
+  check("List", "authorRole: faculty author -> instructor", "instructor", item("faculty").authorRole);
+  check("List", "Snippet strips <script>/<b>, decodes entities", "Hi bold & Tom's <ok> done", item("markup").snippet);
+  check("List", "Snippet has no script/bold markup", false, /<\/?(script|b)\b|alert/i.test(item("markup").snippet ?? ""));
+  check("List", "Raw details still holds the markup", true, item("markup").details === rawMarkup);
+  check("List", "Long snippet is 160 chars with no tags", "160 false",
+    `${[...(item("long").snippet ?? "")].length} ${/<[a-z/]/i.test(item("long").snippet ?? "")}`);
+  for (const key of Object.keys(extra)) await PostModel.deleteOne({ _id: extra[key].data?._id });
   r = await steve.get(`${pazza(C1)}/posts?q=${encodeURIComponent("exam ROOM")}`);
   check("List", "?q matches summary, case-insensitive", pSteve, (r.data ?? []).map((p) => p._id).join(","));
   r = await steve.get(`${pazza(C1)}/posts?q=starter`);

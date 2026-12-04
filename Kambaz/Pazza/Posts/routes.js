@@ -5,7 +5,8 @@ import * as foldersDao from "../Folders/dao.js";
 import * as enrollmentsDao from "../../Enrollments/dao.js";
 import { findUserNamesByIds, formatUserName } from "../../Users/dao.js";
 import { PAZZA_BASE, canModify, validateIds } from "../access.js";
-import { hasContent, isObjectId } from "../util.js";
+import { answerKindFor } from "../../Users/roles.js";
+import { hasContent, isObjectId, makeSnippet } from "../util.js";
 import { POST_AUDIENCES, POST_TYPES, SUMMARY_MAX_LENGTH } from "./schema.js";
 
 const POSTS = `${PAZZA_BASE}/posts`;
@@ -110,7 +111,14 @@ export default function PostRoutes(app) {
       folder,
       q: search || undefined,
     });
-    res.json(posts.map(({ authorDoc, ...post }) => ({ ...post, authorName: formatUserName(authorDoc) })));
+    res.json(
+      posts.map(({ authorDoc, ...post }) => ({
+        ...post,
+        authorName: formatUserName(authorDoc),
+        authorRole: answerKindFor(authorDoc),
+        snippet: makeSnippet(post.details),
+      }))
+    );
   };
 
   const findPost = async (req, res) => {

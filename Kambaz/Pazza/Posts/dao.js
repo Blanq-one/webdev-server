@@ -45,7 +45,7 @@ export async function findPostsForCourse(courseId, user, { folder, q } = {}) {
         from: UserModel.collection.name,
         localField: "author",
         foreignField: "_id",
-        pipeline: [{ $project: { firstName: 1, lastName: 1 } }],
+        pipeline: [{ $project: { firstName: 1, lastName: 1, role: 1 } }],
         as: "authorDoc",
       },
     },
