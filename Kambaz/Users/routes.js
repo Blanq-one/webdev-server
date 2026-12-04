@@ -27,6 +27,20 @@ export default function UserRoutes(app) {
     res.status(201).json(user);
   };
 
+  // Creates a user without signing anyone in. Role is STUDENT unless TA is asked for;
+  // anything else (FACULTY, ADMIN, ...) is ignored and becomes STUDENT.
+  const createUser = async (req, res) => {
+    const { username, password, firstName, lastName, email, role } = req.body ?? {};
+    if (!isNonEmptyString(username) || !isNonEmptyString(password)) {
+      return res.status(400).json({ message: "Username and password are required" });
+    }
+    if (await dao.findUserByUsername(username.trim())) {
+      return res.status(409).json({ message: "Username already taken" });
+    }
+    const user = await dao.createUser({ username: username.trim(), password, firstName, lastName, email, role });
+    res.status(201).json(user);
+  };
+
   const signin = async (req, res) => {
     const { username, password } = req.body ?? {};
     if (!isNonEmptyString(username) || typeof password !== "string") {
@@ -82,6 +96,7 @@ export default function UserRoutes(app) {
   };
 
   app.get("/api/users", findAllUsers);
+  app.post("/api/users", createUser);
   app.put("/api/users/:id", updateUser);
   app.delete("/api/users/:id", deleteUser);
   app.get("/api/users/:id", findUserById);

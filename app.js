@@ -26,6 +26,15 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
   // session, so it never reads a cookie or touches the database.
   app.get("/health", (req, res) => res.json({ ok: true }));
 
+  // Log every request that ends in a 404, whichever handler sent it, so the
+  // method and path show up in the host's logs. Responses are untouched.
+  app.use((req, res, next) => {
+    res.on("finish", () => {
+      if (res.statusCode === 404) console.log("404", req.method, req.originalUrl);
+    });
+    next();
+  });
+
   app.use(cors({ credentials: true, origin: clientUrls }));
   app.use(express.json());
   app.use(

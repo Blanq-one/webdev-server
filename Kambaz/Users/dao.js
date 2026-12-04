@@ -48,7 +48,10 @@ export async function findUserByCredentials(username, password) {
   return withoutPassword(user);
 }
 
-export async function createUser({ username, password, firstName, lastName, email }) {
+// Roles a caller may ask for when creating an account. FACULTY is only ever seeded.
+const SELF_SERVE_ROLES = new Set(["STUDENT", "TA"]);
+
+export async function createUser({ username, password, firstName, lastName, email, role }) {
   const doc = await model.create({
     _id: randomUUID(),
     username,
@@ -56,7 +59,7 @@ export async function createUser({ username, password, firstName, lastName, emai
     firstName,
     lastName,
     email,
-    role: "STUDENT",
+    role: SELF_SERVE_ROLES.has(role) ? role : "STUDENT",
   });
   return withoutPassword(doc.toObject());
 }
