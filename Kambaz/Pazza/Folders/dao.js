@@ -4,7 +4,7 @@ import { isDuplicateKeyError } from "../util.js";
 
 export const DEFAULT_FOLDER_NAMES = [
   "hw1", "hw2", "hw3", "hw4", "hw5", "hw6",
-  "office_hours", "exam", "project", "other",
+  "office_hours", "exam", "project", "logistics", "other",
 ];
 
 // _id order is creation order, so seeded folders keep their listed order.

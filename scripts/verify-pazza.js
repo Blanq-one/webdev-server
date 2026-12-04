@@ -146,8 +146,8 @@ async function run(appOptions) {
 
   // Folders
   const firstLoads = await Promise.all([tony, bruce, steve].map((c) => c.get(`${pazza(C1)}/folders`)));
-  check("Folders", "3 concurrent first GETs each see 10 folders", "10,10,10", firstLoads.map((x) => x.data?.length).join(","));
-  check("Folders", "Concurrent first GETs seed only once in Mongo", 10, await FolderModel.countDocuments({ course: C1 }));
+  check("Folders", "3 concurrent first GETs each see 11 folders", "11,11,11", firstLoads.map((x) => x.data?.length).join(","));
+  check("Folders", "Concurrent first GETs seed only once in Mongo", 11, await FolderModel.countDocuments({ course: C1 }));
   check("Folders", "Seeding sets the persisted foldersSeeded flag", true,
     (await CourseSettingsModel.findOne({ course: C1 }).lean())?.foldersSeeded);
   r = firstLoads[0];
@@ -155,7 +155,7 @@ async function run(appOptions) {
   check("Folders", "First GET seeds defaults in order", defaultNames, (r.data ?? []).map((f) => f.name).join(","));
   const folders = Object.fromEntries((r.data ?? []).map((f) => [f.name, f._id]));
   r = await steve.get(`${pazza(C1)}/folders`);
-  check("Folders", "Second GET doesn't re-seed", 10, r.data?.length);
+  check("Folders", "Second GET doesn't re-seed", 11, r.data?.length);
 
   r = await tony.post(`${pazza(C1)}/folders`, { name: "lecture" });
   checkStatus("Folders", "Student create folder -> 403", r, 403);
@@ -414,7 +414,7 @@ async function run(appOptions) {
   r = await faculty.get(`${pazza(C2)}/folders`);
   const c2Folders = r.data ?? [];
   const c2Deletes = await Promise.all(c2Folders.map((f) => faculty.del(`${pazza(C2)}/folders/${f._id}`)));
-  check("Seed once", "Faculty deletes all 10 folders in 2345", "10 x 204",
+  check("Seed once", "Faculty deletes all 11 folders in 2345", "11 x 204",
     `${c2Deletes.filter((x) => x.status === 204).length} x 204`);
   r = await faculty.get(`${pazza(C2)}/folders`);
   check("Seed once", "GET after deleting all -> 0 folders, no re-seed", "200 0", `${r.status} ${r.data?.length}`);
