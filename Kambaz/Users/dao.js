@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import model from "./model.js";
 import seedUsers from "../Database/users.js";
 import { seedPassword } from "../../env.js";
+import { deleteEnrollmentsForUser } from "../Enrollments/dao.js";
 import { hashPassword, verifyPassword } from "./passwords.js";
 
 const withoutPassword = ({ password, ...user }) => user;
@@ -19,6 +20,14 @@ export function findUsers({ role, name } = {}) {
     filter.$or = [{ firstName: pattern }, { lastName: pattern }];
   }
   return model.find(filter).lean();
+}
+
+// Deletes the user and their enrollments so none are left pointing at nobody.
+export async function deleteUser(userId) {
+  const user = await model.findByIdAndDelete(userId).lean();
+  if (!user) return null;
+  await deleteEnrollmentsForUser(userId);
+  return user;
 }
 
 export const findUserByUsername = (username) => model.findOne({ username }).lean();

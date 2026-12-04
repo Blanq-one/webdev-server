@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import createApp from "./app.js";
 import { loadEnv, MIN_SEED_PASSWORD_LENGTH, seedPassword, TEST_DB_NAME } from "./env.js";
 import { seedMissingUsers } from "./Kambaz/Users/dao.js";
+import { seedKambaz } from "./Kambaz/Database/seed.js";
 
 loadEnv();
 
@@ -36,6 +37,8 @@ await mongoose.connect(connectionString, { dbName });
 await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
 const seeded = await seedMissingUsers(seedPw);
 if (seeded > 0) console.log(`Seeded ${seeded} users`);
+const kambazSeeded = await seedKambaz();
+if (Object.values(kambazSeeded).some((n) => n > 0)) console.log("Seeded Kambaz data:", kambazSeeded);
 
 const app = createApp({
   mongoClient: mongoose.connection.getClient(),

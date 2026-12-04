@@ -7,6 +7,7 @@ import mongoose from "mongoose";
 import createApp from "../app.js";
 import { DEV_SEED_PASSWORD, loadEnv, TEST_DB_NAME } from "../env.js";
 import { seedMissingUsers } from "../Kambaz/Users/dao.js";
+import { seedKambaz } from "../Kambaz/Database/seed.js";
 import UserModel from "../Kambaz/Users/model.js";
 import PostModel from "../Kambaz/Pazza/Posts/model.js";
 import AnswerModel from "../Kambaz/Pazza/Answers/model.js";
@@ -482,6 +483,7 @@ try {
   await clearTestDb();
   // Always the dev password here, whatever SEED_PASSWORD is in .env.
   await seedMissingUsers(DEV_SEED_PASSWORD);
+  await seedKambaz();
 
   const appOptions = {
     mongoClient: mongoose.connection.getClient(),

@@ -67,7 +67,14 @@ export default function UserRoutes(app) {
     res.json(user);
   };
 
+  const deleteUser = async (req, res) => {
+    const user = await dao.deleteUser(req.params.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  };
+
   app.get("/api/users", findAllUsers);
+  app.delete("/api/users/:id", deleteUser);
   app.get("/api/users/:id", findUserById);
   app.post("/api/users/signup", signup);
   app.post("/api/users/signin", signin);

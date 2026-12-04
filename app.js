@@ -7,6 +7,9 @@ import Hello from "./Hello.js";
 import Lab5 from "./Lab5/index.js";
 import Lab6Todos from "./Lab6/todos.js";
 import CourseRoutes from "./Kambaz/Courses/routes.js";
+import ModuleRoutes from "./Kambaz/Modules/routes.js";
+import AssignmentRoutes from "./Kambaz/Assignments/routes.js";
+import EnrollmentRoutes from "./Kambaz/Enrollments/routes.js";
 import UserRoutes from "./Kambaz/Users/routes.js";
 import PazzaRoutes from "./Kambaz/Pazza/index.js";
 
@@ -59,6 +62,9 @@ export default function createApp({ mongoClient, dbName, clientUrls, sessionSecr
   Hello(app);
   Lab5(app);
   CourseRoutes(app);
+  ModuleRoutes(app);
+  AssignmentRoutes(app);
+  EnrollmentRoutes(app);
   UserRoutes(app);
   PazzaRoutes(app);
 
